@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Producer – Pipe Detection</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="background:black;color:white;text-align:center">
+
+<h2>📱 Producer (Camera + View)</h2>
+<button onclick="start()">Start</button>
+
+<video id="video" autoplay playsinline muted
+       style="width:95%;border:2px solid cyan;margin-top:10px"></video>
+
+<script>
+let pc;
+
+async function start() {
+  pc = new RTCPeerConnection({
+    iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+  });
+
+  // 🔥 Producer also RECEIVES processed video
+  pc.addTransceiver("video", { direction: "recvonly" });
+
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: "environment" },
+    audio: false
+  });
+
+  // Send camera to server
+  stream.getTracks().forEach(track => pc.addTrack(track, stream));
+
+  pc.ontrack = e => {
+    const video = document.getElementById("video");
+    video.srcObject = e.streams[0];
+    video.muted = true;
+    video.play();
+  };
+
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+
+  const res = await fetch("/offer/producer", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(pc.localDescription)
+  });
+
+  const answer = await res.json();
+  await pc.setRemoteDescription(answer);
+}
+</script>
+
+</body>
+</html>

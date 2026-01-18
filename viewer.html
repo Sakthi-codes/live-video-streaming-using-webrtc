@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Viewer – Pipe Detection</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="background:black;color:white;text-align:center">
+
+<h2>👀 Viewer</h2>
+<button onclick="watch()">Watch Stream</button>
+
+<video id="video" autoplay playsinline muted
+       style="width:95%;border:2px solid lime;margin-top:10px"></video>
+
+<script>
+let pc;
+
+async function watch() {
+  pc = new RTCPeerConnection({
+    iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+  });
+
+  // 🔥 Viewer is recv-only
+  pc.addTransceiver("video", { direction: "recvonly" });
+
+  pc.ontrack = e => {
+    const video = document.getElementById("video");
+    video.srcObject = e.streams[0];
+    video.play();
+  };
+
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+
+  const res = await fetch("/offer/viewer", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(pc.localDescription)
+  });
+
+  const answer = await res.json();
+
+  if (answer.error) {
+    alert(answer.error);
+    return;
+  }
+
+  await pc.setRemoteDescription(answer);
+}
+</script>
+
+</body>
+</html>
